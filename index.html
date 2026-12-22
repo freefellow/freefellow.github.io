@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUCASBARBUZZI</title>
+<meta name="description" content="LUCASBARBUZZI. Under construction.">
+<style>
+  @font-face{font-family:Akz;src:local("AkzidenzGroteskBQ-Medium"),local("Akzidenz-Grotesk BQ Medium"),local("AkzidenzGrotesk-Medium")}
+  html,body{margin:0;height:100%;background:#000;color:#000;overflow:hidden}
+  body{font:500 12px/1.4 Akz,"Helvetica Neue",Helvetica,Arial,sans-serif;text-transform:uppercase}
+  main{position:fixed;inset:8vmin 8vw;background:#fff}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+  h1,p{position:absolute;left:0;right:0;margin:0;text-align:center;font:inherit;pointer-events:none}
+  h1{top:14px}
+  p{bottom:14px}
+</style>
+</head>
+<body>
+<main>
+<h1>LUCASBARBUZZI</h1>
+<canvas id="c" aria-label="Módulos que se unen y se separan"></canvas>
+<p>Under construction</p>
+</main>
+<script>
+/* Grilla de modulos que se subdividen y se unen solos (de la consola procedural).
+   Clic en un modulo: se subdivide. Arrastrar de uno a otro: se unen. */
+const CW = 0.699, CH = 0.417, MX = 4, MY = 6, MINIMO = 0.25, EPS = 1e-6;
+const FORMAS = ['elipse', 'rect', 'angosto', 'semi', 'tri_a', 'tri_b'];
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let semilla = Math.floor(Math.random() * 100), n = 0, dpr = 1, marco = null, gesto = null, ultimo = 0, pedido = 0;
+const anim = new Map();
+
+function azar(...a){
+  let h = 2166136261;
+  for (const ch of a.join()) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13;
+  return (h >>> 0) / 4294967296;
+}
+const nuevo = (x0, y0, w, h, forma) => ({id: ++n, x0, y0, w, h,
+  forma: forma || FORMAS[Math.floor(azar(semilla, x0, y0, w, h) * FORMAS.length)]});
+let M = [];
+for (let y = 0; y < MY; y++) for (let x = 0; x < MX; x++) M.push(nuevo(x, y, 1, 1));
+
+const pisa = (a, b) => a.x0 < b.x0 + b.w - EPS && b.x0 < a.x0 + a.w - EPS && a.y0 < b.y0 + b.h - EPS && b.y0 < a.y0 + a.h - EPS;
+function corte(m){
+  const u = 4, W = Math.round(m.w * u), H = Math.round(m.h * u);
+  let a = W, b = H;
+  while (b) [a, b] = [b, a % b];
+  let nx = W / a, ny = H / a;
+  if (nx === 1 && ny === 1) nx = ny = 2;
+  return (m.w / nx < MINIMO - EPS || m.h / ny < MINIMO - EPS) ? null : [nx, ny];
+}
+function subdividir(m){
+  const c = corte(m);
+  if (!c) return false;
+  const [nx, ny] = c, w = m.w / nx, h = m.h / ny, hijos = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const o = nuevo(m.x0 + i * w, m.y0 + j * h, w, h);
+    anim.set(o.id, {x0: o.x0 + w * .3, y0: o.y0 + h * .3, w: w * .4, h: h * .4});
+    hijos.push(o);
+  }
+  M = M.filter(o => o !== m).concat(hijos);
+  return true;
+}
+function union(a, b){
+  let r = {x0: a.x0, y0: a.y0, w: a.w, h: a.h}, antes = -1, dentro = [b];
+  while (dentro.length !== antes) {
+    antes = dentro.length;
+    for (const o of dentro) {
+      const x1 = Math.max(r.x0 + r.w, o.x0 + o.w), y1 = Math.max(r.y0 + r.h, o.y0 + o.h);
+      r.x0 = Math.min(r.x0, o.x0); r.y0 = Math.min(r.y0, o.y0); r.w = x1 - r.x0; r.h = y1 - r.y0;
+    }
+    dentro = M.filter(o => pisa(o, r));
+  }
+  return {r, dentro};
+}
+function unir(a, b){
+  const {r, dentro} = union(a, b);
+  const o = nuevo(r.x0, r.y0, r.w, r.h, a.forma);
+  anim.set(o.id, {...(anim.get(a.id) || a)});
+  M = M.filter(q => !dentro.includes(q)).concat(o);
+}
+const toca = (a, b) => {                       // comparten un borde
+  const sx = Math.min(a.x0 + a.w, b.x0 + b.w) - Math.max(a.x0, b.x0), sy = Math.min(a.y0 + a.h, b.y0 + b.h) - Math.max(a.y0, b.y0);
+  return (sx > EPS && Math.abs(sy) < EPS) || (sy > EPS && Math.abs(sx) < EPS);
+};
+const al = a => a[Math.floor(Math.random() * a.length)];
+
+/* Solo: cada tanto se corta uno o se juntan dos vecinos, sin pasar de 2x2 celdas unidas. */
+function paso(){
+  const k = M.length, separar = k < 14 ? .85 : k > 44 ? .15 : .5;
+  if (Math.random() < separar) {
+    for (let t = 0; t < 12; t++) if (subdividir(al(M))) break;
+  } else {
+    for (let t = 0; t < 20; t++) {
+      const a = al(M), vec = M.filter(b => b !== a && toca(a, b));
+      if (!vec.length) continue;
+      const b = al(vec), {r} = union(a, b);
+      if (r.w <= 2 + EPS && r.h <= 2 + EPS) { unir(a, b); break; }
+    }
+  }
+  pintar();
+}
+
+// ------------------------------------------------------------------ dibujo
+function encuadre(){
+  const W = cv.clientWidth, H = cv.clientHeight, l = Math.max(120, Math.min(W - 40, H - 130, 720));
+  const ow = MX * CW, oh = MY * CH, s = l / Math.max(ow, oh);
+  return {x: (W - ow * s) / 2, y: (H + oh * s) / 2, s};
+}
+const px = r => ({x: marco.x + r.x0 * CW * marco.s, y: marco.y - (r.y0 + r.h) * CH * marco.s, w: r.w * CW * marco.s, h: r.h * CH * marco.s});
+const nit = v => (Math.floor(v * dpr) + .5) / dpr;
+const caja = p => { const x = nit(p.x), y = nit(p.y); return {x, y, w: nit(p.x + p.w) - x, h: nit(p.y + p.h) - y}; };
+function trazo(forma, p){
+  const {x, y, w, h} = p;
+  g.beginPath();
+  if (forma === 'elipse') g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 7);
+  else if (forma === 'rect') g.rect(x, y, w, h);
+  else if (forma === 'angosto') g.rect(x, y, w * .49, h);
+  else if (forma === 'semi') { g.ellipse(x + w / 2, y, w / 2, h, 0, 0, Math.PI); g.closePath(); }
+  else if (forma === 'tri_a') { g.moveTo(x, y + h); g.lineTo(x + w, y + h); g.lineTo(x, y); g.closePath(); }
+  else { g.moveTo(x, y + h); g.lineTo(x + w, y + h); g.lineTo(x + w, y); g.closePath(); }
+}
+function seguir(a, b, k){
+  let falta = false;
+  for (const c in b) {
+    const d = b[c] - a[c];
+    if (Math.abs(d) > 1e-3 * Math.max(1, Math.abs(b[c]))) { a[c] += d * k; falta = true; } else a[c] = b[c];
+  }
+  return falta;
+}
+function moduloEn(x, y){ return M.find(o => { const p = px(o); return x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h; }); }
+function pintar(){ if (!pedido) pedido = requestAnimationFrame(cuadro); }
+function cuadro(t){
+  pedido = 0;
+  const dt = ultimo ? Math.max(0, Math.min(t - ultimo, 250)) : 16, k = quieto ? 1 : 1 - Math.exp(-dt / 90);
+  ultimo = t;
+  dpr = devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  marco = encuadre();
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, W, H);
+  g.lineWidth = 1 / dpr;
+  let sigue = false;
+  const u = gesto && gesto.b && gesto.a !== gesto.b ? union(gesto.a, gesto.b) : null;
+  const vivos = new Set();
+  for (const o of M) {
+    vivos.add(o.id);
+    const real = {x0: o.x0, y0: o.y0, w: o.w, h: o.h};
+    let a = anim.get(o.id);
+    if (!a) anim.set(o.id, a = {...real});
+    if (seguir(a, real, k)) sigue = true;
+    const celda = caja(px(o)), aire = 0;
+    g.strokeStyle = '#000';
+    g.strokeRect(celda.x, celda.y, celda.w, celda.h);
+    if (u && u.dentro.includes(o)) continue;
+    const q = px(a);
+    trazo(o.forma, caja({x: q.x + aire, y: q.y + aire, w: Math.max(1, q.w - 2 * aire), h: Math.max(1, q.h - 2 * aire)}));
+    g.strokeStyle = '#000';
+    if (gesto && gesto.a === o) { g.fillStyle = '#000'; g.fill(); }
+    g.stroke();
+  }
+  for (const id of anim.keys()) if (!vivos.has(id)) anim.delete(id);
+  if (u) {
+    const p = px(u.r), aire = 0;
+    g.fillStyle = '#fff'; g.fillRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+    trazo(gesto.a.forma, {x: p.x + aire, y: p.y + aire, w: p.w - 2 * aire, h: p.h - 2 * aire});
+    g.fillStyle = '#000'; g.fill();
+  }
+  if (sigue) pintar(); else ultimo = 0;
+}
+
+// ------------------------------------------------------------------ mano
+let quietoHasta = 0;
+cv.addEventListener('pointerdown', e => {
+  const a = moduloEn(e.offsetX, e.offsetY);
+  if (!a) return;
+  cv.setPointerCapture(e.pointerId);
+  gesto = {a, b: a}; quietoHasta = performance.now() + 4000; pintar();
+});
+cv.addEventListener('pointermove', e => { if (gesto) { gesto.b = moduloEn(e.offsetX, e.offsetY) || gesto.b; pintar(); } });
+cv.addEventListener('pointerup', () => {
+  if (!gesto) return;
+  if (gesto.a === gesto.b) subdividir(gesto.a); else unir(gesto.a, gesto.b);
+  gesto = null; quietoHasta = performance.now() + 4000; pintar();
+});
+cv.addEventListener('pointercancel', () => { gesto = null; pintar(); });
+addEventListener('resize', pintar);
+
+setInterval(() => { if (!gesto && !document.hidden && performance.now() > quietoHasta) paso(); }, quieto ? 3000 : 1100);
+document.fonts.ready.then(pintar);
+pintar();
+</script>
+</body>
+</html>
