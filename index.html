@@ -3,11 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
 <title>LUCASBARBUZZI</title>
 <meta name="description" content="LUCASBARBUZZI. Under construction.">
 <style>
   @font-face{font-family:Akz;src:local("AkzidenzGroteskBQ-Medium"),local("Akzidenz-Grotesk BQ Medium"),local("AkzidenzGrotesk-Medium")}
   @font-face{font-family:AkzL;src:local("AkzidenzGrotesk-Light"),local("Akzidenz Grotesk Light"),local("AkzidenzGroteskBQ-Light"),local("Akzidenz-Grotesk BQ Light"),local("HelveticaNeue-Light"),local("Helvetica Neue Light"),local("Roboto Light"),local("Roboto-Light"),local("Segoe UI Light")}
+  html{color-scheme:only light}
   html,body{margin:0;height:100%;background:#000;color:#000;overflow:hidden}
   body{font:500 12px/1.4 Akz,"Helvetica Neue",Helvetica,Arial,sans-serif;text-transform:uppercase}
   main{position:fixed;inset:8vmin 8vw;background:#fff}
@@ -36,7 +39,7 @@ const FORMAS = ['elipse', 'rect', 'angosto', 'semi', 'tri_a', 'tri_b'];
 const cv = document.getElementById('c'), g = cv.getContext('2d');
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let semilla = Math.floor(Math.random() * 100), n = 0, dpr = 1, marco = null, gesto = null, ultimo = 0, pedido = 0;
-const anim = new Map();
+const anim = new Map(), titulo = document.querySelector('h1'), panel = document.querySelector('main');
 
 function azar(...a){
   let h = 2166136261;
@@ -151,6 +154,8 @@ function cuadro(t){
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
   g.lineWidth = 1 / dpr;
+  // los colores salen de la pagina: si el navegador fuerza un modo oscuro, el dibujo lo sigue
+  const tinta = getComputedStyle(titulo).color, papel = getComputedStyle(panel).backgroundColor;
   let sigue = false;
   const u = gesto && gesto.b && gesto.a !== gesto.b ? union(gesto.a, gesto.b) : null;
   const vivos = new Set();
@@ -161,21 +166,21 @@ function cuadro(t){
     if (!a) anim.set(o.id, a = {...real});
     if (seguir(a, real, k)) sigue = true;
     const celda = caja(px(o)), aire = 0;
-    g.strokeStyle = '#000';
+    g.strokeStyle = tinta;
     g.strokeRect(celda.x, celda.y, celda.w, celda.h);
     if (u && u.dentro.includes(o)) continue;
     const q = px(a);
     trazo(o.forma, caja({x: q.x + aire, y: q.y + aire, w: Math.max(1, q.w - 2 * aire), h: Math.max(1, q.h - 2 * aire)}));
-    g.strokeStyle = '#000';
-    if (gesto && gesto.a === o) { g.fillStyle = '#000'; g.fill(); }
+    g.strokeStyle = tinta;
+    if (gesto && gesto.a === o) { g.fillStyle = tinta; g.fill(); }
     g.stroke();
   }
   for (const id of anim.keys()) if (!vivos.has(id)) anim.delete(id);
   if (u) {
     const p = px(u.r), aire = 0;
-    g.fillStyle = '#fff'; g.fillRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+    g.fillStyle = papel; g.fillRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
     trazo(gesto.a.forma, {x: p.x + aire, y: p.y + aire, w: p.w - 2 * aire, h: p.h - 2 * aire});
-    g.fillStyle = '#000'; g.fill();
+    g.fillStyle = tinta; g.fill();
   }
   if (sigue) pintar(); else ultimo = 0;
 }
