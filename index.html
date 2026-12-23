@@ -37,20 +37,17 @@
 /* Grilla de modulos que se subdividen y se unen solos (de la consola procedural).
    Clic en un modulo: se subdivide. Arrastrar de uno a otro: se unen. */
 const CW = 0.699, CH = 0.417, MX = 4, MY = 6, MINIMO = 0.25, EPS = 1e-6;
-const FORMAS = ['elipse', 'rect', 'angosto', 'semi', 'tri_a', 'tri_b'];
+const FORMAS = ['elipse', 'rect', 'angosto', 'angosto_d', 'semi', 'tri_a', 'tri_b', 'tri_c'];
 const cv = document.getElementById('c'), g = cv.getContext('2d');
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let semilla = Math.floor(Math.random() * 100), n = 0, dpr = 1, marco = null, gesto = null, ultimo = 0, pedido = 0;
+let n = 0, dpr = 1, marco = null, gesto = null, ultimo = 0, pedido = 0;
 const anim = new Map(), titulo = document.querySelector('h1'), panel = document.querySelector('main');
 
-function azar(...a){
-  let h = 2166136261;
-  for (const ch of a.join()) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
-  h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13;
-  return (h >>> 0) / 4294967296;
+function sorteo(...no){                        // una forma al azar, distinta de las que se pasan
+  const f = FORMAS.filter(q => !no.includes(q));
+  return f[Math.floor(Math.random() * f.length)];
 }
-const nuevo = (x0, y0, w, h, forma) => ({id: ++n, x0, y0, w, h,
-  forma: forma || FORMAS[Math.floor(azar(semilla, x0, y0, w, h) * FORMAS.length)]});
+const nuevo = (x0, y0, w, h, forma) => ({id: ++n, x0, y0, w, h, forma: forma || sorteo()});
 let M = [];
 for (let y = 0; y < MY; y++) for (let x = 0; x < MX; x++) M.push(nuevo(x, y, 1, 1));
 
@@ -87,9 +84,9 @@ function union(a, b){
   }
   return {r, dentro};
 }
-function unir(a, b){
+function unir(a, b, forma = sorteo(a.forma, b.forma)){
   const {r, dentro} = union(a, b);
-  const o = nuevo(r.x0, r.y0, r.w, r.h, a.forma);
+  const o = nuevo(r.x0, r.y0, r.w, r.h, forma);
   anim.set(o.id, {...(anim.get(a.id) || a)});
   M = M.filter(q => !dentro.includes(q)).concat(o);
 }
@@ -130,6 +127,8 @@ function trazo(forma, p){
   if (forma === 'elipse') g.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, 7);
   else if (forma === 'rect') g.rect(x, y, w, h);
   else if (forma === 'angosto') g.rect(x, y, w * .49, h);
+  else if (forma === 'angosto_d') g.rect(x + w * .51, y, w * .49, h);
+  else if (forma === 'tri_c') { g.moveTo(x, y + h); g.lineTo(x + w, y + h); g.lineTo(x + w / 2, y + h / 2); g.closePath(); }
   else if (forma === 'semi') { g.ellipse(x + w / 2, y, w / 2, h, 0, 0, Math.PI); g.closePath(); }
   else if (forma === 'tri_a') { g.moveTo(x, y + h); g.lineTo(x + w, y + h); g.lineTo(x, y); g.closePath(); }
   else { g.moveTo(x, y + h); g.lineTo(x + w, y + h); g.lineTo(x + w, y); g.closePath(); }
@@ -143,6 +142,7 @@ function seguir(a, b, k){
   return falta;
 }
 function moduloEn(x, y){ return M.find(o => { const p = px(o); return x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h; }); }
+const bajo = e => { const r = cv.getBoundingClientRect(); return moduloEn(e.clientX - r.left, e.clientY - r.top); };
 function pintar(){ if (!pedido) pedido = requestAnimationFrame(cuadro); }
 function cuadro(t){
   pedido = 0;
@@ -181,7 +181,7 @@ function cuadro(t){
   if (u) {
     const p = px(u.r), aire = 0;
     g.fillStyle = papel; g.fillRect(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
-    trazo(gesto.a.forma, {x: p.x + aire, y: p.y + aire, w: p.w - 2 * aire, h: p.h - 2 * aire});
+    trazo(gesto.forma, {x: p.x + aire, y: p.y + aire, w: p.w - 2 * aire, h: p.h - 2 * aire});
     g.fillStyle = tinta; g.fill();
   }
   if (sigue) pintar(); else ultimo = 0;
@@ -190,15 +190,20 @@ function cuadro(t){
 // ------------------------------------------------------------------ mano
 let quietoHasta = 0;
 cv.addEventListener('pointerdown', e => {
-  const a = moduloEn(e.offsetX, e.offsetY);
+  const a = bajo(e);
   if (!a) return;
   cv.setPointerCapture(e.pointerId);
   gesto = {a, b: a}; quietoHasta = performance.now() + 4000; pintar();
 });
-cv.addEventListener('pointermove', e => { if (gesto) { gesto.b = moduloEn(e.offsetX, e.offsetY) || gesto.b; pintar(); } });
+cv.addEventListener('pointermove', e => { 
+  if (!gesto) return;
+  const b = bajo(e);
+  if (b && b !== gesto.b) { gesto.b = b; gesto.forma = sorteo(gesto.a.forma, b.forma); }   // cada union, otra forma
+  pintar();
+ });
 cv.addEventListener('pointerup', () => {
   if (!gesto) return;
-  if (gesto.a === gesto.b) subdividir(gesto.a); else unir(gesto.a, gesto.b);
+  if (gesto.a === gesto.b) subdividir(gesto.a); else unir(gesto.a, gesto.b, gesto.forma);
   gesto = null; quietoHasta = performance.now() + 4000; pintar();
 });
 cv.addEventListener('pointercancel', () => { gesto = null; pintar(); });
