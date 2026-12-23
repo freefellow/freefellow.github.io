@@ -3,17 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="only light">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#000">
 <meta name="darkreader-lock">
 <title>LUCASBARBUZZI</title>
 <meta name="description" content="LUCASBARBUZZI. Under construction.">
 <style>
   @font-face{font-family:Akz;src:local("AkzidenzGroteskBQ-Medium"),local("Akzidenz-Grotesk BQ Medium"),local("AkzidenzGrotesk-Medium")}
   @font-face{font-family:AkzL;src:local("AkzidenzGrotesk-Light"),local("Akzidenz Grotesk Light"),local("AkzidenzGroteskBQ-Light"),local("Akzidenz-Grotesk BQ Light"),local("HelveticaNeue-Light"),local("Helvetica Neue Light"),local("Roboto Light"),local("Roboto-Light"),local("Segoe UI Light")}
-  html{color-scheme:only light}
-  html,body{margin:0;height:100%;background:#000;color:#000;overflow:hidden}
+  :root{color-scheme:light dark;--papel:#fff;--tinta:#000}
+  @media (prefers-color-scheme:dark){:root{--papel:#000;--tinta:#fff}}
+  html,body{margin:0;height:100%;background:#000;color:var(--tinta);overflow:hidden}
   body{font:500 12px/1.4 Akz,"Helvetica Neue",Helvetica,Arial,sans-serif;text-transform:uppercase}
-  main{position:fixed;inset:8vmin 8vw;background:#fff}
+  main{position:fixed;inset:8vmin 8vw;background:var(--papel)}
   canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
   h1,p{position:absolute;left:0;right:0;margin:0;text-align:center;font:inherit;pointer-events:none}
   h1{top:14px}
@@ -201,6 +203,7 @@ cv.addEventListener('pointerup', () => {
 });
 cv.addEventListener('pointercancel', () => { gesto = null; pintar(); });
 addEventListener('resize', pintar);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', pintar);
 
 setInterval(() => { if (!gesto && !document.hidden && performance.now() > quietoHasta) paso(); }, quieto ? 3000 : 1100);
 document.fonts.ready.then(pintar);
