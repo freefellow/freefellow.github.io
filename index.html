@@ -16,9 +16,8 @@
   h1{top:14px}
   p{bottom:14px}
   span{position:absolute;top:50%;font-family:AkzL,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:300;white-space:nowrap;pointer-events:none;writing-mode:vertical-rl}
-  .izq{left:14px;transform:translateY(-50%) rotate(180deg)}
-  .der{right:14px;transform:translateY(-50%)}
-  @media (max-width:700px){.izq{left:6px}.der{right:6px}}
+  .izq{right:calc(50% + var(--g,0px) + 10px);transform:translateY(-50%) rotate(180deg)}
+  .der{left:calc(50% + var(--g,0px) + 10px);transform:translateY(-50%)}
 </style>
 </head>
 <body>
@@ -148,6 +147,7 @@ function cuadro(t){
   const W = cv.clientWidth, H = cv.clientHeight;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   marco = encuadre();
+  document.documentElement.style.setProperty('--g', MX * CW * marco.s / 2 + 'px');   // medio ancho de la grilla: los textos van pegados
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, W, H);
   g.lineWidth = 1 / dpr;
