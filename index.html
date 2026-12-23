@@ -7,6 +7,7 @@
 <meta name="description" content="LUCASBARBUZZI. Under construction.">
 <style>
   @font-face{font-family:Akz;src:local("AkzidenzGroteskBQ-Medium"),local("Akzidenz-Grotesk BQ Medium"),local("AkzidenzGrotesk-Medium")}
+  @font-face{font-family:AkzL;src:local("AkzidenzGrotesk-Light"),local("Akzidenz Grotesk Light"),local("AkzidenzGroteskBQ-Light"),local("Akzidenz-Grotesk BQ Light"),local("HelveticaNeue-Light"),local("Helvetica Neue Light"),local("Roboto Light"),local("Roboto-Light"),local("Segoe UI Light")}
   html,body{margin:0;height:100%;background:#000;color:#000;overflow:hidden}
   body{font:500 12px/1.4 Akz,"Helvetica Neue",Helvetica,Arial,sans-serif;text-transform:uppercase}
   main{position:fixed;inset:8vmin 8vw;background:#fff}
@@ -14,6 +15,10 @@
   h1,p{position:absolute;left:0;right:0;margin:0;text-align:center;font:inherit;pointer-events:none}
   h1{top:14px}
   p{bottom:14px}
+  span{position:absolute;top:50%;font-family:AkzL,"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:300;white-space:nowrap;pointer-events:none;writing-mode:vertical-rl}
+  .izq{left:14px;transform:translateY(-50%) rotate(180deg)}
+  .der{right:14px;transform:translateY(-50%)}
+  @media (max-width:700px){.izq{left:6px}.der{right:6px}}
 </style>
 </head>
 <body>
@@ -21,6 +26,8 @@
 <h1>LUCASBARBUZZI</h1>
 <canvas id="c" aria-label="Módulos que se unen y se separan"></canvas>
 <p>Under construction</p>
+<span class="izq">Drag to join</span>
+<span class="der">Click to split</span>
 </main>
 <script>
 /* Grilla de modulos que se subdividen y se unen solos (de la consola procedural).
@@ -106,7 +113,7 @@ function paso(){
 
 // ------------------------------------------------------------------ dibujo
 function encuadre(){
-  const W = cv.clientWidth, H = cv.clientHeight, l = Math.max(120, Math.min(W - 40, H - 130, 720));
+  const W = cv.clientWidth, H = cv.clientHeight, l = Math.max(120, Math.min(W - 72, H - 130, 720));
   const ow = MX * CW, oh = MY * CH, s = l / Math.max(ow, oh);
   return {x: (W - ow * s) / 2, y: (H + oh * s) / 2, s};
 }
